@@ -1,0 +1,516 @@
+﻿\documentclass[12pt]{article}
+
+\usepackage{sbc-template}
+\usepackage{graphicx,url}
+\usepackage[utf8]{inputenc}
+\usepackage[brazil]{babel}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{float}
+
+\sloppy
+
+\title{Empacotamento Bidimensional: Comparação entre Programação Inteira Mista e Heurísticas Construtivas}
+
+\author{Daniel Valadares de Souza Felix}
+
+\address{
+  Ciência da Computação -- Pontifícia Universidade Católica de Minas Gerais (PUC Minas)\\
+  Belo Horizonte -- MG -- Brasil
+  \email{daniel.felix.1352074@sga.pucminas.br}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This work addresses the two-dimensional bin packing problem, which consists
+of allocating rectangular items in a limited area minimizing unused space.
+Three approaches are implemented and compared: an exact Mixed Integer
+Programming (MIP) model with Big-M formulation solved by Branch and Bound,
+the Bottom-Left Fill (BLF) heuristic, and the Skyline Best-Fit (SBF)
+heuristic. The experimental study evaluated 120 executions per algorithm on
+instances from 10 to 75 items with two size distributions and 10 seeds per
+configuration. MIP proved intractable for $n \geq 20$. BLF and SBF achieved
+mean utilization between 76\% and 94\%, running in under 500\,ms even for
+$n = 75$. BLF outperformed SBF in 11 of the 12 evaluated configurations.
+\end{abstract}
+
+\begin{resumo}
+Este trabalho aborda o problema de empacotamento bidimensional, que consiste
+em alocar itens retangulares em uma área limitada minimizando o espaço não
+utilizado. Três abordagens são implementadas e comparadas: o modelo exato de
+Programação Inteira Mista (MIP) com formulação Big-M resolvido por
+\textit{Branch and Bound}, a heurística Bottom-Left Fill (BLF) e a heurística
+Skyline Best-Fit (SBF). O estudo experimental avaliou 120 execuções por
+algoritmo em instâncias de 10 a 75 itens com duas distribuições de tamanho e
+10 sementes por configuração. O MIP mostrou-se intratável para $n \geq 20$.
+BLF e SBF obtiveram aproveitamentos médios entre 76\% e 94\%, com tempos
+inferiores a 500\,ms mesmo para $n = 75$. O BLF superou o SBF em 11 das 12
+configurações avaliadas.
+\end{resumo}
+
+% ============================================================
+\section{Introdução}
+% ============================================================
+
+Problemas de empacotamento surgem em diversas aplicações industriais e
+logísticas, como corte de chapas metálicas, alocação de peças em manufatura,
+organização de contêineres e disposição de anúncios em páginas Web. Em todos
+esses contextos, o objetivo central é alocar itens retangulares em uma área
+limitada de forma a minimizar o espaço desperdiçado.
+
+Do ponto de vista computacional, o problema de empacotamento bidimensional
+pertence à classe NP-\textit{hard}, o que significa que nenhum algoritmo
+eficiente é capaz de garantir a solução ótima em tempo polinomial para
+instâncias grandes \cite{oliveira2023survey}. Esse caráter combinatório
+justifica a investigação paralela de duas linhas de abordagem: métodos exatos,
+que garantem a otimalidade mas escalam mal, e métodos heurísticos, que
+sacrificam a garantia de ótimo em troca de eficiência computacional.
+
+\cite{liang2026review} demonstram que problemas de otimização com variáveis
+inteiras sofrem inevitavelmente da ``maldição da dimensionalidade'' à medida
+que o espaço de busca cresce, tornando os métodos exatos impraticáveis para
+instâncias de tamanho realista. Por outro lado, \cite{saves2025sos} mostram
+que abordagens inteligentes permitem obter soluções de alta qualidade com
+orçamento computacional drasticamente menor, evidenciando o valor prático
+das heurísticas.
+
+Nesse contexto, o presente trabalho tem como objetivo implementar e comparar
+três abordagens para o problema de empacotamento bidimensional de placas
+retangulares: (i) o modelo exato via Programação Inteira Mista (MIP) com
+formulação Big-M, resolvido pelo algoritmo \textit{Branch and Bound}; (ii) a
+heurística Bottom-Left Fill (BLF); e (iii) a heurística Skyline Best-Fit
+(SBF). O estudo experimental avalia a qualidade das soluções e o custo
+computacional de cada método em 120 execuções por algoritmo, cobrindo
+instâncias de 10 a 75 itens em duas distribuições de tamanho.
+
+A justificativa para este estudo reside na relevância prática e teórica do
+problema. Aplicações industriais, como corte de chapas, alocação em
+manufatura e organização logística, demandam soluções eficientes e de alta
+qualidade para o empacotamento de peças. Ao confrontar um método exato com
+heurísticas construtivas, o trabalho evidencia empiricamente a tensão entre
+otimalidade e escalabilidade que caracteriza os problemas NP-\textit{hard},
+fornecendo subsídios para a escolha de abordagens em cenários reais.
+
+% ============================================================
+\section{Revisão da Literatura}
+% ============================================================
+
+\subsection{Programação Inteira Mista e Métodos de Solução}
+
+\cite{liang2026review} apresentam uma revisão sistemática sobre métodos de
+otimização e solução para sistemas MIP com incertezas. Os autores classificam
+as estratégias em três grandes categorias: \textbf{(i) métodos exatos}, como
+o \textit{Branch and Bound} (B\&B) e suas variantes; \textbf{(ii) métodos de
+decomposição}, como a Decomposição de Benders e a Decomposição de
+Dantzig-Wolfe; e \textbf{(iii) algoritmos meta-heurísticos}. Para problemas
+de menor escala, o B\&B garante a solução ótima global ao relaxar restrições
+inteiras e construir uma árvore de busca com podas sistemáticas. Entretanto,
+à medida que o número de variáveis cresce, a complexidade computacional escala
+exponencialmente, comportamento central na análise deste trabalho.
+
+\subsection{Otimização com Modelos Substitutos e Variáveis Mistas}
+
+\cite{saves2025sos} propõem um \textit{framework} integrado de modelagem e
+otimização de sistemas de sistemas (\textit{system-of-systems}), utilizando
+o algoritmo SEGOMOE baseado em Otimização Bayesiana com Processos Gaussianos.
+Um resultado central é a demonstração de que métodos inteligentes com apenas
+60 avaliações superam algoritmos evolutivos com 1.000 avaliações, evidenciando
+que abordagens aproximadas bem projetadas são superiores a métodos exatos em
+ambientes com restrições de tempo.
+
+\subsection{Heurísticas Construtivas para Empacotamento Retangular}
+
+\cite{oliveira2023survey} apresentam uma introdução abrangente ao problema
+de corte e empacotamento retangular bidimensional, consolidando as principais
+classes de algoritmos. Os autores distinguem métodos de nível
+(\textit{shelf algorithms}), que dividem a área em faixas horizontais, dos
+métodos de \textit{skyline}, que mantêm um perfil dinâmico da superfície
+disponível, categoria em que se enquadra o SBF implementado neste trabalho.
+
+\cite{silva2024constructive} propõem uma heurística construtiva eficiente
+para o empacotamento retangular com rotações, utilizando a posição
+\textit{bottom-left} do skyline como critério de posicionamento e ordenação
+por área decrescente. Esses princípios são diretamente aplicados na heurística
+BLF implementada neste trabalho.
+
+\subsection{Algoritmos Híbridos e Meta-heurísticos}
+
+\cite{fayard2024eda2dbp} propõem um algoritmo híbrido de estimação de
+distribuição (EDA) para o empacotamento 2D com tamanhos variados de
+recipientes, combinando representação em skyline com um modelo probabilístico
+de ordenação. \cite{chen2025hcepso} abordam uma variante com conflitos e
+balanceamento de carga, propondo um PSO híbrido caótico-evolutivo (HCEPSO)
+que supera métodos puramente evolutivos em instâncias com restrições adicionais.
+Ambos reforçam a perspectiva de que abordagens aproximadas representam o
+estado da arte para instâncias práticas do problema.
+
+% ============================================================
+\section{Metodologia}
+% ============================================================
+
+\subsection{Definição do Problema}
+
+O problema consiste em alocar um conjunto de $n$ itens retangulares
+(placas) $\mathcal{I} = \{1, 2, \ldots, n\}$, cada um com largura $l_i$
+e altura $a_i$, dentro de uma área bidimensional de dimensões $W \times H$.
+Cada placa possui uma coordenada de posicionamento $(x_i, y_i)$ que indica
+seu canto inferior esquerdo. As restrições do problema são: (i) todos os
+itens devem estar inteiramente contidos na área; (ii) os itens não podem
+se sobrepor. O objetivo é minimizar o espaço não utilizado:
+
+\begin{equation}
+  \text{Minimizar} \quad S_{\text{livre}} = W \cdot H - \sum_{i \in \mathcal{I}} l_i \cdot a_i
+  \label{eq:objetivo}
+\end{equation}
+
+\subsection{Proposta de Solução}
+
+Diante da natureza NP-\textit{hard} do problema, este trabalho propõe uma
+abordagem comparativa entre três estratégias de solução com características
+complementares:
+
+\begin{enumerate}
+  \item \textbf{Método exato (MIP):} modelagem do problema como Programação
+        Inteira Mista com formulação Big-M, resolvida pelo algoritmo
+        \textit{Branch and Bound} via solver CBC. Garante a solução ótima,
+        mas com custo computacional exponencial no número de itens.
+
+  \item \textbf{Heurística Bottom-Left Fill (BLF):} algoritmo construtivo
+        que insere cada item na posição mais inferior e à esquerda disponível,
+        ordenando os itens por área decrescente. Solução de baixíssimo custo
+        computacional.
+
+  \item \textbf{Heurística Skyline Best-Fit (SBF):} algoritmo construtivo
+        que mantém um perfil dinâmico da superfície ocupada e, a cada passo,
+        seleciona o par (item, posição) que minimiza o desperdício local.
+        Maior custo que o BLF, porém com potencial de melhor aproveitamento.
+\end{enumerate}
+
+As três abordagens são implementadas em Python e avaliadas sobre o mesmo
+conjunto de instâncias, permitindo quantificar o compromisso entre qualidade
+da solução e eficiência computacional.
+
+\subsection{Modelo MIP com Formulação Big-M}
+
+Seja $x_i, y_i \in \mathbb{R}_{\geq 0}$ a posição do canto inferior esquerdo
+do item $i$. Para cada par de itens $i \neq j$, definem-se quatro variáveis
+binárias $b_{ij}^k \in \{0,1\}$, $k \in \{1,2,3,4\}$, que indicam a direção
+de separação entre os itens. As restrições de posicionamento garantem que cada
+item permaneça dentro dos limites da área:
+
+\begin{align}
+  x_i + l_i &\leq W, \quad \forall\, i \in \mathcal{I} \\
+  y_i + a_i &\leq H, \quad \forall\, i \in \mathcal{I}
+\end{align}
+
+As restrições de não sobreposição, para todo par $i \neq j$ com $M = W + H$, são:
+
+\begin{align}
+  x_i + l_i &\leq x_j + M(1 - b_{ij}^1) \\
+  x_j + l_j &\leq x_i + M(1 - b_{ij}^2) \\
+  y_i + a_i &\leq y_j + M(1 - b_{ij}^3) \\
+  y_j + a_j &\leq y_i + M(1 - b_{ij}^4) \\
+  b_{ij}^1 + b_{ij}^2 + b_{ij}^3 + b_{ij}^4 &\geq 1 \label{eq:sep5}
+\end{align}
+
+A restrição~(\ref{eq:sep5}) garante que pelo menos uma das quatro separações
+esteja ativa para cada par de itens. O modelo foi implementado com a biblioteca
+\texttt{PuLP} e resolvido pelo solver CBC.
+
+O número de variáveis binárias cresce com $O(n^2)$: para $n = 10$ são 180
+variáveis binárias; para $n = 20$, são 760. Essa progressão, combinada com a
+fraqueza da relaxação linear da formulação Big-M, torna o modelo intratável
+para instâncias com $n \geq 20$, como verificado experimentalmente.
+
+\subsection{Heurística Bottom-Left Fill (BLF)}
+
+O algoritmo BLF, inspirado em \cite{silva2024constructive}, opera em duas
+etapas: \textbf{(1)} os itens são ordenados por área decrescente
+($l_i \cdot a_i$); \textbf{(2)} cada item é inserido na posição mais
+inferior e, entre elas, mais à esquerda disponível, sem sobreposição. Os
+candidatos de posicionamento são gerados a partir dos cantos formados pelos
+itens já alocados, mais a origem $(0,0)$.
+
+A complexidade do BLF é $O(n^2 \cdot C)$, onde $C$ é o número de candidatos
+por item, valor polinomial em $n$, o que explica seu desempenho consistente
+mesmo para $n = 75$.
+
+\subsection{Heurística Skyline Best-Fit (SBF)}
+
+O SBF mantém uma estrutura de \textit{skyline}, um perfil horizontal dinâmico
+que representa a altura máxima ocupada em cada posição horizontal da área. A
+cada iteração, o algoritmo: (1) avalia todos os itens restantes em todos os
+segmentos do skyline; (2) seleciona o par (item, posição) que minimiza o
+desperdício local, definido como a área entre o skyline e o piso do item
+inserido; (3) insere o item e atualiza o skyline elevando o segmento coberto.
+
+O SBF é mais custoso que o BLF por avaliar globalmente o melhor encaixe a
+cada passo, com complexidade $O(n^2 \cdot S)$, onde $S$ é o número de
+segmentos do skyline.
+
+\subsection{Implementação e Geração de Instâncias}
+
+A implementação foi realizada em Python 3.10, utilizando \texttt{PuLP} para
+o MIP, implementações próprias para BLF e SBF, e \texttt{Matplotlib} para
+visualização. As instâncias foram geradas com duas distribuições:
+
+\begin{itemize}
+  \item \textbf{Uniforme:} itens com dimensões sorteadas uniformemente em
+        intervalos calibrados por $n$ para atingir aproximadamente 87\% de
+        ocupação teórica, com tamanhos similares entre si.
+  \item \textbf{Mista:} 30\% dos itens com dimensões grandes
+        ($0{,}20W$ a $0{,}38W$) e 70\% com dimensões pequenas
+        ($0{,}06W$ a $0{,}16W$), simulando cenários heterogêneos mais
+        próximos de aplicações reais.
+\end{itemize}
+
+% ============================================================
+\section{Estudo Experimental}
+% ============================================================
+
+\subsection{Protocolo}
+
+Os experimentos cobriram seis tamanhos de instância
+($n \in \{10, 20, 30, 40, 50, 75\}$), duas distribuições (uniforme e mista)
+e 10 sementes aleatórias por configuração, totalizando 120 execuções por
+algoritmo. A área do \textit{bin} foi fixada em $W = H = 100$ unidades. O
+MIP foi executado apenas para $n = 10$, com limite de 30 segundos por
+execução. Para $n \geq 20$, o MIP explorou mais de 160.000 nós da árvore de
+busca sem encontrar solução viável, confirmando a intratabilidade da
+formulação Big-M nessa escala.
+
+\subsection{Resultados de Aproveitamento}
+
+A Tabela~\ref{tab:resultados} apresenta o aproveitamento médio e o desvio
+padrão de BLF e SBF para todas as configurações.
+
+\begin{table}[ht]
+\centering
+\caption{Aproveitamento de área médio $\pm$ desvio padrão (\%), 10 sementes por configuração.}
+\label{tab:resultados}
+\begin{tabular}{cccccc}
+\toprule
+\multirow{2}{*}{\textbf{$n$}} &
+\multirow{2}{*}{\textbf{Distribuição}} &
+\multicolumn{2}{c}{\textbf{BLF}} &
+\multicolumn{2}{c}{\textbf{SBF}} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+& & Média (\%) & DP & Média (\%) & DP \\
+\midrule
+10 & Uniforme & 76,75 & 4,12  & 75,52 & 5,11 \\
+10 & Mista    & 39,53 & 9,40  & 39,53 & 9,40 \\
+20 & Uniforme & 78,66 & 2,93  & 76,52 & 2,67 \\
+20 & Mista    & 72,42 & 10,15 & 71,33 & 9,10 \\
+30 & Uniforme & 80,42 & 1,98  & 79,39 & 2,01 \\
+30 & Mista    & 86,37 & 4,62  & 83,98 & 4,92 \\
+40 & Uniforme & 80,69 & 1,86  & 77,23 & 2,30 \\
+40 & Mista    & 90,58 & 2,76  & 87,10 & 2,95 \\
+50 & Uniforme & 78,50 & 1,46  & 74,97 & 2,64 \\
+50 & Mista    & 92,85 & 1,91  & 89,30 & 1,74 \\
+75 & Uniforme & 80,41 & 1,45  & 75,50 & 3,58 \\
+75 & Mista    & 94,36 & 0,91  & 90,63 & 1,35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+O BLF superou o SBF em aproveitamento em 11 das 12 configurações avaliadas,
+com diferença de até $+4{,}91$ pontos percentuais (distribuição uniforme,
+$n = 75$). A única configuração em que os dois algoritmos obtiveram resultado
+idêntico foi $n = 10$ com distribuição mista (39,53\% ambos): com poucos
+itens heterogêneos de tamanho grande, o espaço de posicionamento é muito
+restrito e ambas as heurísticas convergem para a mesma solução viável.
+
+A distribuição mista revelou aproveitamentos significativamente maiores que
+a uniforme para $n \geq 30$, atingindo 94,36\% (BLF) e 90,63\% (SBF) para
+$n = 75$. Esse comportamento ocorre porque os itens pequenos preenchem
+naturalmente as lacunas deixadas pelos itens grandes. Na distribuição
+uniforme, o aproveitamento estabiliza em torno de 78--81\% independentemente
+de $n$, indicando que o gargalo está na geometria dos itens e não na
+quantidade. A Figura~\ref{fig:aproveitamento} ilustra esses resultados com
+barras de erro representando o desvio padrão.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figuras/fig_aproveitamento.png}
+\caption{Aproveitamento médio de área (BLF vs SBF) por número de itens e
+  distribuição. Barras de erro indicam o desvio padrão sobre 10 sementes.}
+\label{fig:aproveitamento}
+\end{figure}
+
+\subsection{Resultados de Tempo de Execução}
+
+A Tabela~\ref{tab:tempo} apresenta os tempos médios de execução em
+milissegundos.
+
+\begin{table}[ht]
+\centering
+\caption{Tempo médio de execução (ms), 10 sementes por configuração.}
+\label{tab:tempo}
+\begin{tabular}{ccccc}
+\toprule
+\textbf{$n$} & \textbf{Distribuição} & \textbf{BLF (ms)} & \textbf{SBF (ms)} & \textbf{Razão} \\
+\midrule
+10 & Uniforme & 0,22  & 1,04   & 4,7$\times$ \\
+10 & Mista    & 0,35  & 0,91   & 2,6$\times$ \\
+20 & Uniforme & 1,11  & 5,35   & 4,8$\times$ \\
+20 & Mista    & 1,07  & 5,65   & 5,3$\times$ \\
+30 & Uniforme & 3,09  & 19,49  & 6,3$\times$ \\
+30 & Mista    & 2,46  & 15,33  & 6,2$\times$ \\
+40 & Uniforme & 5,97  & 42,96  & 7,2$\times$ \\
+40 & Mista    & 4,83  & 41,71  & 8,6$\times$ \\
+50 & Uniforme & 10,91 & 107,32 & 9,8$\times$  \\
+50 & Mista    & 7,61  & 76,20  & 10,0$\times$ \\
+75 & Uniforme & 34,56 & 491,48 & 14,2$\times$ \\
+75 & Mista    & 16,11 & 217,93 & 13,5$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ambas as heurísticas são extremamente rápidas: o BLF resolve $n = 75$ em
+menos de 35\,ms e o SBF em menos de 500\,ms. A razão de tempo SBF/BLF cresce
+consistentemente com $n$, passando de aproximadamente $3\times$ em $n = 10$
+para $14\times$ em $n = 75$, refletindo a complexidade adicional do SBF em
+avaliar globalmente o melhor encaixe a cada passo.
+
+Para fins de contraste, o MIP resolveu a instância $n = 10$ (uniforme) em
+média em 16,4 segundos, cerca de 74.000$\times$ mais lento que o BLF e
+15.700$\times$ mais lento que o SBF na mesma instância. A
+Figura~\ref{fig:tempo} apresenta os tempos em escala logarítmica.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figuras/fig_tempo.png}
+\caption{Tempo médio de execução em escala logarítmica (BLF vs SBF).
+  A estrela indica o tempo médio do MIP para $n = 10$.}
+\label{fig:tempo}
+\end{figure}
+
+% ============================================================
+\section{Conclusão}
+% ============================================================
+
+Este trabalho investigou o problema de empacotamento bidimensional por meio
+de três abordagens: o modelo MIP exato e as heurísticas construtivas BLF e
+SBF. Os experimentos conduzidos em 120 execuções por algoritmo revelaram
+resultados consistentes e com implicações práticas claras.
+
+O modelo MIP, apesar de garantir a solução ótima para instâncias pequenas
+($n = 10$, resolvido em aproximadamente 16\,s), mostrou-se intratável para
+$n \geq 20$ com a formulação Big-M utilizada. Esse comportamento confirma
+empiricamente o crescimento exponencial característico de métodos exatos em
+problemas NP-\textit{hard} \cite{liang2026review}, e motiva diretamente o
+uso de heurísticas para aplicações reais.
+
+Entre as heurísticas, o BLF demonstrou superioridade consistente sobre o SBF
+em qualidade de solução em 11 das 12 configurações avaliadas, com vantagem de
+até 4,91 pontos percentuais. O BLF também é entre $3\times$ e $14\times$ mais
+rápido, dado que insere cada item na primeira posição viável sem avaliação
+global. O SBF, ao buscar o posicionamento de menor desperdício local, tem
+custo computacional maior, porém ainda na ordem de centenas de milissegundos
+mesmo para $n = 75$.
+
+A distribuição mista revelou-se mais favorável a ambas as heurísticas, com
+aproveitamentos médios de até 94\% para $n = 75$, enquanto a distribuição
+uniforme estabilizou em torno de 80\% independentemente de $n$. Isso sugere
+que a heterogeneidade dos itens, e não apenas a quantidade, é um fator
+determinante na qualidade do empacotamento.
+
+Como trabalhos futuros, sugere-se a investigação de formulações MIP mais
+fortes, como posições discretas baseadas nas bordas dos itens, que reduzem
+a fraqueza da relaxação linear, bem como a aplicação de meta-heurísticas como
+algoritmos genéticos e PSO para instâncias maiores, conforme explorado por
+\cite{chen2025hcepso} e \cite{fayard2024eda2dbp}.
+
+% ============================================================
+\appendix
+\section{Visualização das Soluções por Cenário}
+\label{ap:cenarios}
+% ============================================================
+
+As figuras a seguir apresentam, para cada um dos 12 cenários experimentais,
+a solução obtida pelo BLF (esquerda) e pelo SBF (direita) utilizando a
+semente 42. Em cada figura são indicados o percentual de aproveitamento, o
+tempo de execução e o número de itens alocados.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n10_uniform.png}
+\caption{Cenário 1: $n = 10$ itens, distribuição uniforme.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n10_mixed.png}
+\caption{Cenário 2: $n = 10$ itens, distribuição mista.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n20_uniform.png}
+\caption{Cenário 3: $n = 20$ itens, distribuição uniforme.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n20_mixed.png}
+\caption{Cenário 4: $n = 20$ itens, distribuição mista.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n30_uniform.png}
+\caption{Cenário 5: $n = 30$ itens, distribuição uniforme.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n30_mixed.png}
+\caption{Cenário 6: $n = 30$ itens, distribuição mista.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n40_uniform.png}
+\caption{Cenário 7: $n = 40$ itens, distribuição uniforme.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n40_mixed.png}
+\caption{Cenário 8: $n = 40$ itens, distribuição mista.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n50_uniform.png}
+\caption{Cenário 9: $n = 50$ itens, distribuição uniforme.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n50_mixed.png}
+\caption{Cenário 10: $n = 50$ itens, distribuição mista.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n75_uniform.png}
+\caption{Cenário 11: $n = 75$ itens, distribuição uniforme.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth, height=0.24\textheight, keepaspectratio]{figuras/cenario_n75_mixed.png}
+\caption{Cenário 12: $n = 75$ itens, distribuição mista.}
+\end{figure}
+
+\bibliographystyle{sbc}
+\bibliography{bibliografia}
+
+\end{document}

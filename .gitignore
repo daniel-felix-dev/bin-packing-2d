@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# LaTeX auxiliares
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.nav
+*.snm
+*.vrb
+
+# Template SBC original (não é nosso)
+SBC_Conferences_Template___updated_sbc_template_sty_v2017__2_/
+
+# Rascunho Abakós (versão secundária)
+System_Optimization/
+
+# Figuras legadas / não usadas no artigo
+codigo/resultados/E1_10itens_uniform.png
+codigo/resultados/E2_20itens_uniform.png
+codigo/resultados/E3_30itens_uniform.png
+codigo/resultados/E4_30itens_mixed.png
+codigo/resultados/E5_50itens_mixed.png
+codigo/resultados/fig_qualitativa.png
+
+# Enunciado (não redistribuir)
+OS_TP-Final.pdf
